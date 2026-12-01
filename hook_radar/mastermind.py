@@ -32,8 +32,41 @@ HOOK_TEMPLATES = {
 }
 
 
+def _num(v):
+    try:
+        return float(str(v).replace(",", "").strip())
+    except (TypeError, ValueError):
+        return None
+
+
+def _observations(out):
+    """Live-mode notes (observations.jsonl) as light studies, so the brief learns from them too."""
+    p = Path(out) / "observations.jsonl"
+    if not p.exists():
+        return []
+    ss, seen = [], set()
+    for i, line in enumerate(p.read_text("utf-8").splitlines()):
+        try:
+            o = json.loads(line)
+        except ValueError:
+            continue
+        key = (o.get("url"), o.get("hook_spoken") or o.get("hook_text"))
+        if key in seen:                      # same video logged twice: keep one
+            continue
+        seen.add(key)
+        views = _num(o.get("views"))
+        ss.append({"id": f"live-{i}", "creator": "me" if o.get("mine") else (o.get("creator") or "unknown"),
+                   "source": "live", "url": o.get("url"), "observed_t": o.get("t") or 0,
+                   "transcript": " ".join(w.get("w", "") if isinstance(w, dict) else str(w) for w in o.get("transcript") or [])
+                                 or (o.get("hook_spoken") or o.get("hook_text") or ""),
+                   "stats": {"views": views} if views else {},
+                   "hook": {"spoken_3s": o.get("hook_spoken") or o.get("hook_text") or "",
+                            "text_on_frame_0": bool(o.get("hook_text"))}})
+    return ss
+
+
 def _studies(out):
-    return report.outliers(report.load_studies(Path(out)))
+    return report.outliers(report.load_studies(Path(out)) + _observations(out))
 
 
 def _winners(studies, me="me"):
@@ -210,7 +243,8 @@ def weekly(out, library, me="me"):
     out = Path(out)
     week_ago = time.time() - 7 * 86400
     studies = _studies(out)
-    new = [s for s in studies if (out / "study" / f"{s['id']}.json").stat().st_mtime >= week_ago]
+    new = [s for s in studies if (s.get("observed_t") if s.get("source") == "live"
+                                   else (out / "study" / f"{s['id']}.json").stat().st_mtime) >= week_ago]
     pat = patterns(out, me)
     tr = trends(out, me, 10)
     ideas = comment_ideas(library, out)[:10]
