@@ -62,7 +62,7 @@ def jobs():
 
 def add_watch_args(w):
     w.add_argument("--whisper", default="small", help="tiny/base/small/medium/large-v3")
-    w.add_argument("--gpu", action="store_true", help="use NVIDIA GPU for speech-to-text (needs CUDA)")
+    w.add_argument("--gpu", action="store_true", default=Path(".venv/gpu.flag").is_file(), help="use NVIDIA GPU for speech-to-text (needs CUDA)")
     w.add_argument("--ollama", help="local vision model for AI verdict, e.g. qwen2.5vl:7b")
     w.add_argument("--ollama-host", default="http://127.0.0.1:11434")
     w.add_argument("--allow-remote-ai", action="store_true", help="allow an AI host that is not this PC (sends frames/transcripts there)")
